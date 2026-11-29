@@ -71,16 +71,21 @@ export function DropStage({ width, phase, level, pulse, drops, speaking, falls, 
   const st = useRef({ drops, split, speaking, phase, reduce, cx, cy, idle, showHero });
   st.current = { drops, split, speaking, phase, reduce, cx, cy, idle, showHero };
 
+  const speakingRef = useRef(speaking);
+  speakingRef.current = speaking;
+  const onInfoRef = useRef(onInfo);
+  onInfoRef.current = onInfo;
   useEffect(() => { if (idle) kick.current.main = 0.04 + Math.min(level, 40) / 280; }, [level, idle]);
   useEffect(() => {
-    if (!pulse || !speaking) return;
-    if (speaking === 'jarvis:main') kick.current.main = 0.08;
-    else kick.current[speaking] = 0.1;
+    const activeSpeaker = speakingRef.current;
+    if (!pulse || !activeSpeaker) return;
+    if (activeSpeaker === 'jarvis:main') kick.current.main = 0.08;
+    else kick.current[activeSpeaker] = 0.1;
   }, [pulse]);
   useEffect(() => { drops.forEach((d) => { if (d.pushTo && kick.current[`push:${d.key}`] === undefined) kick.current[`push:${d.key}`] = 1; }); }, [drops]);
   useEffect(() => { if (falls > fall.current.seen) { fall.current.q += falls - fall.current.seen; fall.current.seen = falls; } if (!falls) fall.current = { q: 0, t0: 0, seen: 0 }; }, [falls]);
   useEffect(() => { if (phase === 'running' && !drops.length) kick.current = {}; }, [phase, drops.length]);
-  useEffect(() => { onInfo?.(`drops=hero idle=${idle} reduce=${reduce}`); }, [reduce, idle]);
+  useEffect(() => { onInfoRef.current?.(`drops=hero idle=${idle} reduce=${reduce}`); }, [reduce, idle]);
 
   useEffect(() => {
     let raf = 0;

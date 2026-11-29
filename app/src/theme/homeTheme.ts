@@ -35,9 +35,21 @@ export function coerceHomeTheme(raw: unknown): HomeTheme {
 
 /** Label/icon ink drawn on top of `theme.accent`. */
 export function inkOnAccent(theme: HomeTheme): string {
-  return theme.mode === 'light' ? '#FFFFFF' : '#000000';
+  return theme.mode === 'light' ? '#FFFFFF' : '#1C1C1E';
 }
 
 export function themeHairline(theme: HomeTheme): string {
-  return theme.mode === 'light' ? '#E6E6E6' : 'rgba(255,255,255,0.16)';
+  return theme.mode === 'light' ? 'rgba(60, 60, 67, 0.09)' : 'rgba(255, 255, 255, 0.14)';
+}
+
+/** Translucent Apple-glass card fill adaptive to light / dim / dark modes. */
+export function themeGlassFill(theme: HomeTheme): string {
+  if (theme.mode === 'light') return 'rgba(255, 255, 255, 0.78)';
+  if (theme.mode === 'dim') return 'rgba(44, 46, 56, 0.72)';
+  return 'rgba(24, 26, 34, 0.78)';
+}
+
+export function themeSubtleFill(theme: HomeTheme): string {
+  if (theme.mode === 'light') return 'rgba(118, 118, 128, 0.10)';
+  return 'rgba(255, 255, 255, 0.12)';
 }

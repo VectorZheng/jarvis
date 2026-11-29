@@ -13,8 +13,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { proposeFitness, proposeDiet, proposeRecovery, banned } from "../skills/rules/index.mjs";
 import { runTalk, getSession, cancelSession, replySession } from "./talk.mjs";
-import { loadEnv, llmStatus } from "./llm.mjs";
-import { loadSnapshot, saveSnapshot, clearSnapshot, mergeState } from "./health.mjs";
+import { loadEnv, llmStatus, saveLlmConfig, testLlmConnection } from "./llm.mjs";
+import { loadSnapshot, saveSnapshot, clearSnapshot, mergeState, loadHistory } from "./health.mjs";
+import { parseMorningReport } from "./morningReport.mjs";
+import { loadPlan, orchestratePlan, mutatePlanItem, clearPlan } from "./planner.mjs";
 import { pickNudge, NUDGE_ACTION } from "./nudge.mjs";
 import { rankActions, greet, themeForPeriod } from "../skills/rules/home.mjs";
 const HOME_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), "home_habit.json");
@@ -231,7 +233,15 @@ function arbitrate(proposals, st, habit) {
 
 function council(body, opts = {}) {
   const st = normalize(body);
+  const snap = loadSnapshot() || {};
   if (body.budget_left !== undefined) st.budget_left = Number(body.budget_left);
+  else if (snap.budget_left !== undefined) st.budget_left = Number(snap.budget_left);
+  if (body.water_ml !== undefined) st.water_ml = Number(body.water_ml);
+  else if (snap.water_ml !== undefined) st.water_ml = Number(snap.water_ml);
+  if (body.steps !== undefined) st.steps = Number(body.steps);
+  else if (snap.steps !== undefined) st.steps = Number(snap.steps);
+  if (body.training_done !== undefined) st.training_done = Boolean(body.training_done);
+  else if (snap.training_done !== undefined) st.training_done = Boolean(snap.training_done);
   const habit = ensureRules(opts.habit || loadHabit());
   const proposals = [
     proposeFitness(st, habit),
@@ -345,9 +355,97 @@ const server = http.createServer(async (req, res) => {
       const snap = saveSnapshot(body);
       return json(res, 200, { ok: true, snapshot: snap });
     }
+    if (req.method === "GET" && url.pathname === "/v1/health/history") {
+      return json(res, 200, { ok: true, days: loadHistory() });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/health/morning-report") {
+      const body = await readBody(req);
+      const { snapshot, summary } = parseMorningReport(body);
+      const saved = saveSnapshot({ ...snapshot, replace: true });
+      return json(res, 200, { ok: true, snapshot: saved, summary, days: loadHistory() });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/voice/transcribe") {
+      const asrKey = process.env.ASR_API_KEY || process.env.OPENAI_API_KEY || "";
+      if (!asrKey || asrKey.length < 8) {
+        return json(res, 503, { error: "ASR_NOT_CONFIGURED", message: "服务端尚未配置语音转写密钥，可在支持的浏览器中使用实时语音识别或直接输入文字。" });
+      }
+      const body = await readBody(req);
+      if (!body || typeof body.audio_base64 !== "string" || !body.audio_base64.trim()) {
+        return json(res, 400, { error: "BAD_INPUT", message: "audio_base64 required" });
+      }
+      const asrBase = (process.env.ASR_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
+      const asrModel = process.env.ASR_MODEL || "whisper-1";
+      const mime = typeof body.mime_type === "string" && body.mime_type.includes("/") ? body.mime_type : "audio/m4a";
+      const ext = mime.includes("webm") ? "webm" : mime.includes("wav") ? "wav" : mime.includes("mp3") ? "mp3" : "m4a";
+      const form = new FormData();
+      form.append("file", new Blob([Buffer.from(body.audio_base64, "base64")], { type: mime }), `voice.${ext}`);
+      form.append("model", asrModel);
+      form.append("language", "zh");
+      const upstream = await fetch(`${asrBase}/audio/transcriptions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${asrKey}` },
+        body: form,
+        signal: AbortSignal.timeout(25000),
+      });
+      if (!upstream.ok) {
+        return json(res, 502, { error: "ASR_FAILED", message: "语音转写服务暂时不可用，请直接打字或重试。" });
+      }
+      const result = await upstream.json();
+      const text = typeof result?.text === "string" ? result.text.trim() : "";
+      if (!text) return json(res, 422, { error: "EMPTY_TRANSCRIPT", message: "没有听清这段录音，请再试一次。" });
+      return json(res, 200, { ok: true, text });
+    }
+    if (req.method === "GET" && url.pathname === "/v1/llm/config") {
+      return json(res, 200, { ok: true, llm: llmStatus() });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/llm/config") {
+      const body = await readBody(req);
+      const llm = saveLlmConfig({
+        api_key: body.api_key,
+        base_url: body.base_url,
+        model: body.model,
+        clear: Boolean(body.clear),
+      });
+      return json(res, 200, { ok: true, llm });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/llm/test") {
+      const body = await readBody(req);
+      const result = await testLlmConnection({
+        api_key: body.api_key,
+        base_url: body.base_url,
+        model: body.model,
+      });
+      return json(res, result.ok ? 200 : 400, result);
+    }
+    if (req.method === "GET" && url.pathname === "/v1/planner") {
+      const plan = loadPlan(loadSnapshot() || {}, ensureRules(loadHabit()), nowFromRequest(url));
+      return json(res, 200, { ok: true, plan });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/planner/orchestrate") {
+      const body = await readBody(req);
+      const out = orchestratePlan({
+        utterance: body.utterance || body.text || "",
+        snap: loadSnapshot() || {},
+        habit: ensureRules(loadHabit()),
+        now: nowFromRequest(url),
+      });
+      return json(res, 200, { ok: true, ...out });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/planner/item") {
+      const body = await readBody(req);
+      const out = mutatePlanItem({
+        id: body.id,
+        action: body.action,
+        minutes: body.minutes,
+        snap: loadSnapshot() || {},
+        habit: ensureRules(loadHabit()),
+      });
+      return json(res, 200, { ok: true, ...out });
+    }
     if (req.method === "POST" && url.pathname === "/v1/demo/reset") {
       for (const f of ["habit.json", "roles.json", "health.json"]) { try { fs.unlinkSync(path.join(__dirname, f)); } catch {} }
       clearSnapshot();
+      clearPlan();
       try { fs.unlinkSync(HOME_PATH); } catch {}
       return json(res, 200, { ok: true, roles: listRoles().map((r) => r.id), rules: 0, health: null });
     }
@@ -416,9 +514,15 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`jarvis-council listening on http://${HOST}:${PORT}`);
-});
+export function createCouncilServer() {
+  return server;
+}
 
-process.on("uncaughtException", (e) => console.error("uncaught:", e));
-process.on("unhandledRejection", (e) => console.error("unhandled:", e));
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  server.listen(PORT, HOST, () => {
+    console.log(`jarvis-council listening on http://${HOST}:${PORT}`);
+  });
+  process.on("uncaughtException", (e) => console.error("uncaught:", e));
+  process.on("unhandledRejection", (e) => console.error("unhandled:", e));
+}

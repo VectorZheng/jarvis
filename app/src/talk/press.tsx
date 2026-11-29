@@ -1,16 +1,29 @@
 import React from 'react';
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { hap } from './haptics';
 
 type HapKind = 'light' | 'soft' | 'medium' | 'selection' | 'success' | 'warning' | false;
 
-/** Black/white press: slight fade + scale, no color flash. */
-export function pressVisual(pressed: boolean, opts?: { opacity?: number; scale?: number }): ViewStyle {
-  if (!pressed) return {};
-  return {
-    opacity: opts?.opacity ?? 0.55,
-    transform: [{ scale: opts?.scale ?? 0.96 }],
-  };
+/** Minimalist Apple press & hover visual: subtle scale + opacity transition, no harsh flashes. */
+export function pressVisual(pressed: boolean, hovered: boolean, opts?: { opacity?: number; scale?: number }): ViewStyle {
+  const base: ViewStyle = Platform.OS === 'web'
+    ? ({ transitionProperty: 'transform, opacity, background-color, border-color', transitionDuration: '150ms', transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)', cursor: 'pointer' } as unknown as ViewStyle)
+    : {};
+  if (pressed) {
+    return {
+      ...base,
+      opacity: opts?.opacity ?? 0.65,
+      transform: [{ scale: opts?.scale ?? 0.97 }],
+    };
+  }
+  if (hovered) {
+    return {
+      ...base,
+      opacity: 0.92,
+      transform: [{ scale: 1.01 }],
+    };
+  }
+  return base;
 }
 
 function fire(kind: HapKind) {
@@ -58,10 +71,11 @@ export function Tap({
       }}
       onPress={onPress}
       style={(state) => {
+        const hovered = Boolean((state as { hovered?: boolean }).hovered);
         const user = typeof style === 'function' ? style(state) : style;
         return [
           user,
-          !disabled && pressVisual(state.pressed, { opacity: pressOpacity, scale: pressScale }),
+          !disabled && pressVisual(state.pressed, hovered, { opacity: pressOpacity, scale: pressScale }),
         ];
       }}
     >

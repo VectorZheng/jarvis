@@ -9,7 +9,6 @@ import { POOL_ITEMS, type BossSkinId, persistUpload, saveBossSkinId } from './bo
 import { hap } from './haptics';
 import { Tap } from './press';
 
-const BG = '#F2F2F7';
 const LABEL = '#8E8E93';
 const INK = '#000000';
 const PREVIEW = 72;

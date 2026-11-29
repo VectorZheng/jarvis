@@ -1,4 +1,8 @@
 .env
 habit.json
 roles.json
+health_history.json
+home_habit.json
+planner.json
+llm.config.json
 *.log
