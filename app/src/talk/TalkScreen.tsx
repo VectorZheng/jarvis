@@ -42,12 +42,13 @@ function useTalkSession() {
 function useTypewriter(lines: Line[], frozen: boolean) {
   const [cur, setCur] = useState(0);
   const [chars, setChars] = useState(0);
+  const isEmpty = lines.length === 0;
   useEffect(() => {
-    if (lines.length === 0) {
+    if (isEmpty) {
       setCur(0);
       setChars(0);
     }
-  }, [lines.length === 0]);
+  }, [isEmpty]);
   useEffect(() => {
     if (frozen) {
       setCur(lines.length);

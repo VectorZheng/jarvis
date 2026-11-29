@@ -21,6 +21,12 @@ const LEDGER: RolePreview = {
   state_fields: [{ key: 'budget_left', label: '本周剩余预算（元）', type: 'number' }],
 };
 
+const HYDRATION: RolePreview = {
+  id: 'hydration', name: '补水秘书', duty: '按今天活动量提醒分次饮水，避开睡前猛灌',
+  not_do: '不做医疗补液、排毒或疾病干预建议', core: false, votes: true,
+  state_fields: [{ key: 'water_ml', label: '今日饮水（ml）', type: 'number' }],
+};
+
 const state = {
   rules: [] as HabitRule[],
   hired: [] as Role[],
@@ -41,14 +47,30 @@ export function mockHire(need: string, confirm: boolean): { preview: RolePreview
   if (/医|药|病|减重|减肥|瘦|投资|理财|股|基金|借贷|网贷/.test(need)) {
     throw new MockHttpError(422, 'ROLE_OUT_OF_SCOPE', '医疗、减重、投资类秘书不招');
   }
-  if (!/钱|预算|记账|花销|开销|省/.test(need)) {
+  const tpl = /钱|预算|记账|花销|开销|省/.test(need)
+    ? LEDGER
+    : /喝水|补水|饮水|水分/.test(need)
+      ? HYDRATION
+      : null;
+  if (!tpl) {
     throw new MockHttpError(422, 'NO_TEMPLATE', '暂时没有对应的秘书模板');
   }
-  const preview = { ...LEDGER, from_need: need };
-  if (confirm && !state.hired.some((r) => r.id === 'ledger')) {
-    state.hired.push({ ...(LEDGER as Role), learned_count: 0 });
+  const preview = { ...tpl, from_need: need };
+  if (confirm && !state.hired.some((r) => r.id === tpl.id)) {
+    state.hired.push({ ...(tpl as Role), learned_count: 0 });
   }
   return { preview, confirmed: confirm };
+}
+
+export function mockFireRole(id: string) {
+  state.hired = state.hired.filter((r) => r.id !== id);
+  state.seen.delete(id);
+}
+
+export function mockResetDemo() {
+  state.rules = [];
+  state.hired = [];
+  state.seen.clear();
 }
 
 export function mockFeedback(role: string, note: string): HabitRule[] {
@@ -84,9 +106,19 @@ function build(status: CouncilStatus, rules: HabitRule[], markSeen: boolean): Ha
     { role: 'recovery', label: '作息/恢复管家', action: '训练后拉伸 10 分钟；今晚 23:00 前进房，争取睡满 7 小时（窗口 23:00–06:30）', is_new: false },
   ];
   for (const r of state.hired) {
-    const b = status.budget_left;
-    const action = b == null ? '先告诉我本周还剩多少预算，我再给每天上限' : `本周剩 ${b} 元，每天上限约 ${Math.floor(b / 7)} 元；冰箱有菜这顿花 0 元`;
-    handoffs.push({ role: r.id, label: r.name, action, is_new: !state.seen.has(r.id) });
+    if (r.id === 'ledger') {
+      const b = status.budget_left;
+      const action = b == null ? '先告诉我本周还剩多少预算，我再给每天上限' : `本周剩 ${b} 元，每天上限约 ${Math.floor(b / 7)} 元；冰箱有菜这顿花 0 元`;
+      handoffs.push({ role: r.id, label: r.name, action, is_new: !state.seen.has(r.id) });
+    } else if (r.id === 'hydration') {
+      const w = status.water_ml;
+      const action = w == null
+        ? '手边放一杯水，每小时顺手喝几口；睡前 1 小时适当减量'
+        : w >= 1800
+          ? `今天已记饮水 ${w} ml，日常参考已够；睡前 1 小时别猛灌`
+          : `今天已记 ${w} ml，剩余约 ${Math.max(0, 1800 - w)} ml 分次喝完`;
+      handoffs.push({ role: r.id, label: r.name, action, is_new: !state.seen.has(r.id) });
+    }
     if (markSeen) state.seen.add(r.id);
   }
   return {

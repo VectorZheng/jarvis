@@ -52,10 +52,12 @@ export function rankActions(habit = {}, snap = {}, now = new Date()) {
   return top.length >= 3 ? top : rows.slice(0, 3);
 }
 
-/** Home nudge — ≤18 Chinese chars; number lives in facts / left big digit — don't repeat. */
+/** Boss nudge copy — secretary tone, facts only from snapshot, max one line. */
+/** Home nudge — ≤18 Chinese chars, facts kept for assertFacts. */
 export function nudgeLine(kind, facts = {}) {
   switch (kind) {
     case "sleep_low":
+      // number lives in facts / left big digit — don't repeat in copy
       return "今晚训练已调轻";
     case "no_meal":
       return "今天还没记饮食，先看冰箱";
@@ -75,7 +77,6 @@ export const NUDGE_ACTIONS = ["看看", "不用"];
  * greet(now, snap, hasNudge) → { primary, secondary|null, period: morning|afternoon|evening|late }
  * - primary: 早上好 / 下午好 / 晚上好 / 夜深了 (local clock only)
  * - secondary: optional half-line with snapshot facts; null when hasNudge or no signal
- * - period: for Mobile icon mapping (sun / half-day / moon / star)
  * Never invents numbers; never medical/preachy.
  */
 export function greet(now = new Date(), snap = {}, hasNudge = false) {

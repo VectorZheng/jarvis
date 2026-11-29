@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PATH = path.join(DIR, "health.json");
+const HISTORY_PATH = path.join(DIR, "health_history.json");
+
+const todayKey = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
 
 function num(v) {
   if (v === undefined || v === null || v === "") return undefined;
@@ -34,7 +37,7 @@ export function normalizeSnapshot(body = {}) {
   if (Array.isArray(body.fridge) && body.fridge.length) {
     out.fridge = body.fridge.map((x) => String(x).toLowerCase());
   }
-  for (const key of ['hrv_ms', 'resting_hr', 'awake_count', 'respiratory_rate', 'spo2_percent', 'wrist_temperature_c']) {
+  for (const key of ['hrv_ms', 'resting_hr', 'awake_count', 'respiratory_rate', 'spo2_percent', 'wrist_temperature_c', 'water_ml']) {
     const value = num(body[key]); if (value !== undefined) out[key] = value;
   }
   for (const key of ['sleep_start', 'sleep_end', 'hrv_method']) {
@@ -64,15 +67,50 @@ export function mergeSnapshots(prev, body) {
   const sameSource = body.source && body.source === prev.source && body.replace !== true;
   return { ...(sameSource ? prev : {}), ...normalizeSnapshot(body) };
 }
+export function loadHistory() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(HISTORY_PATH, "utf8"));
+    return Array.isArray(parsed?.days) ? parsed.days : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordHistory(snap) {
+  if (!snap || snap.source === "mock") return;
+  const day = todayKey();
+  const entry = {
+    day,
+    source: snap.source || "manual",
+    updated_at: snap.updated_at || new Date().toISOString(),
+    ...(snap.sleep_hours !== undefined ? { sleep_hours: snap.sleep_hours } : {}),
+    ...(snap.steps !== undefined ? { steps: snap.steps } : {}),
+    ...(snap.active_kcal !== undefined ? { active_kcal: snap.active_kcal } : {}),
+    ...(snap.meals_today !== undefined ? { meals_today: snap.meals_today } : {}),
+    ...(snap.training_done !== undefined ? { training_done: snap.training_done } : {}),
+    ...(snap.hrv_ms !== undefined ? { hrv_ms: snap.hrv_ms } : {}),
+    ...(snap.resting_hr !== undefined ? { resting_hr: snap.resting_hr } : {}),
+    ...(snap.metric_quality?.deep_ratio !== undefined ? { deep_ratio: snap.metric_quality.deep_ratio } : {}),
+  };
+  const days = loadHistory().filter((d) => d && d.day !== day);
+  days.push(entry);
+  days.sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  fs.writeFileSync(HISTORY_PATH, JSON.stringify({ days: days.slice(-14) }, null, 2));
+}
+
 export function saveSnapshot(body) {
   const next = mergeSnapshots(loadSnapshot() || {}, body);
   fs.writeFileSync(PATH, JSON.stringify(next, null, 2));
+  recordHistory(next);
   return next;
 }
 
 export function clearSnapshot() {
   try {
     fs.unlinkSync(PATH);
+  } catch {}
+  try {
+    fs.unlinkSync(HISTORY_PATH);
   } catch {}
 }
 

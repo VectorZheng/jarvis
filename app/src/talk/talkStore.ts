@@ -2,9 +2,8 @@
  * Talk 会话外置：切走「说话」页再回来内容还在。
  * 流与定时器也放这里，避免卸载时掐断进行中的请求。
  */
-import type { TalkEvent, TalkStream } from './types';
+import type { TalkCard, TalkEvent, TalkStream } from './types';
 import type { Drop, Phase } from './Drops';
-import type { TalkCard } from './types';
 import { sanitizeBossLine } from './sanitizeBossLine';
 import { roleIcon } from '../types';
 

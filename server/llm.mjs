@@ -9,6 +9,7 @@ import { readSSE } from "./stream.mjs";
 import { assertFacts } from "../skills/rules/assert_facts.mjs";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
+const RUNTIME_CFG_PATH = path.join(DIR, "llm.config.json");
 
 /** Load KEY=VAL from server/.env into process.env (does not override existing). */
 export function loadEnv(file = path.join(DIR, ".env")) {
@@ -36,13 +37,111 @@ export function loadEnv(file = path.join(DIR, ".env")) {
 
 loadEnv();
 
-export function llmStatus() {
-  const key = process.env.DEEPSEEK_API_KEY || "";
-  const model = process.env.DEEPSEEK_MODEL || "deepseek-flash";
-  return {
-    configured: Boolean(key && key.length > 8),
-    model,
+function readRuntimeConfig() {
+  try {
+    const raw = fs.readFileSync(RUNTIME_CFG_PATH, "utf8");
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function maskKey(key) {
+  if (!key || key.length < 8) return "";
+  return `${key.slice(0, 4)}••••${key.slice(-4)}`;
+}
+
+export function getLlmConfig() {
+  const saved = readRuntimeConfig();
+  const savedKey = typeof saved?.api_key === "string" ? saved.api_key.trim() : "";
+  const envKey = (process.env.DEEPSEEK_API_KEY || process.env.LLM_API_KEY || "").trim();
+  const key = savedKey || envKey;
+  const baseUrl = (
+    (typeof saved?.base_url === "string" && saved.base_url.trim()) ||
+    process.env.DEEPSEEK_BASE_URL ||
+    process.env.LLM_BASE_URL ||
+    "https://api.deepseek.com"
+  ).replace(/\/$/, "");
+  const model = (
+    (typeof saved?.model === "string" && saved.model.trim()) ||
+    process.env.DEEPSEEK_MODEL ||
+    process.env.LLM_MODEL ||
+    "deepseek-flash"
+  ).trim();
+  const source = savedKey ? "ui" : envKey ? "env" : "none";
+  return { apiKey: key, baseUrl, model, source };
+}
+
+export function saveLlmConfig({ api_key, base_url, model, clear } = {}) {
+  if (clear) {
+    try { fs.unlinkSync(RUNTIME_CFG_PATH); } catch {}
+    return llmStatus();
+  }
+  const prev = readRuntimeConfig() || {};
+  const nextKey = typeof api_key === "string" && api_key.trim() ? api_key.trim() : (prev.api_key || "");
+  const nextBase = typeof base_url === "string" && base_url.trim() ? base_url.trim().replace(/\/$/, "") : (prev.base_url || "");
+  const nextModel = typeof model === "string" && model.trim() ? model.trim() : (prev.model || "");
+  const payload = {
+    api_key: nextKey,
+    base_url: nextBase,
+    model: nextModel,
+    updated_at: new Date().toISOString(),
   };
+  fs.writeFileSync(RUNTIME_CFG_PATH, JSON.stringify(payload, null, 2));
+  return llmStatus();
+}
+
+export function llmStatus() {
+  const cfg = getLlmConfig();
+  return {
+    configured: Boolean(cfg.apiKey && cfg.apiKey.length >= 8),
+    model: cfg.model,
+    base_url: cfg.baseUrl,
+    key_hint: maskKey(cfg.apiKey),
+    source: cfg.source,
+  };
+}
+
+export async function testLlmConnection(override = {}) {
+  const current = getLlmConfig();
+  const apiKey = (typeof override.api_key === "string" && override.api_key.trim()) || current.apiKey;
+  const baseUrl = ((typeof override.base_url === "string" && override.base_url.trim()) || current.baseUrl).replace(/\/$/, "");
+  const model = (typeof override.model === "string" && override.model.trim()) || current.model;
+  if (!apiKey || apiKey.length < 8) {
+    return { ok: false, message: "请先输入有效的 API Key。" };
+  }
+  const started = Date.now();
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 12000);
+  try {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: "Reply with OK only." }],
+        max_tokens: 12,
+        temperature: 0,
+      }),
+      signal: ac.signal,
+    });
+    const latency_ms = Date.now() - started;
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => "")).slice(0, 180);
+      return { ok: false, latency_ms, model, message: `接口返回 HTTP ${res.status}：${detail || "请检查 API Key、Base URL 或模型名"}` };
+    }
+    const data = await res.json().catch(() => ({}));
+    const reply = data?.choices?.[0]?.message?.content || "OK";
+    return { ok: true, latency_ms, model, message: `连接成功（${latency_ms}ms · ${model}）`, preview: String(reply).slice(0, 40) };
+  } catch (e) {
+    return { ok: false, model, message: `连接失败：${e?.name === "AbortError" ? "请求超时（12s）" : (e?.message || "网络异常")}` };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -50,11 +149,12 @@ export function llmStatus() {
  * @returns {Promise<string|object|null>} null on missing key / failure
  */
 export async function chat({ system, user, json = false, timeoutMs = 12000, requireFinal = false, signal, onDelta } = {}) {
-  const key = process.env.DEEPSEEK_API_KEY || "";
+  const cfg = getLlmConfig();
+  const key = cfg.apiKey;
   if (!key || key.length < 8) return null;
 
-  const base = (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
-  const model = process.env.DEEPSEEK_MODEL || "deepseek-flash";
+  const base = cfg.baseUrl;
+  const model = cfg.model;
 
   const messages = [];
   if (system) messages.push({ role: "system", content: system });

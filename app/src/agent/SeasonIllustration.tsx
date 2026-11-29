@@ -1,16 +1,67 @@
 import React from 'react';
+import { View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { Season } from './SeasonBackground';
 
-const INK: Record<Season, string> = { spring: '#718E73', summer: '#688678', autumn: '#A18C69', winter: '#7E93A0' };
+const PALETTE: Record<Season, { primary: string; soft: string }> = {
+  spring: { primary: '#34C759', soft: 'rgba(52, 199, 89, 0.16)' },
+  summer: { primary: '#32ADE6', soft: 'rgba(50, 173, 230, 0.16)' },
+  autumn: { primary: '#FF9500', soft: 'rgba(255, 149, 0, 0.16)' },
+  winter: { primary: '#5856D6', soft: 'rgba(88, 86, 214, 0.15)' },
+};
 
-/** A quiet line drawing that changes with the selected season. */
-export function SeasonIllustration({ season, size = 88 }: { season: Season; size?: number }) {
-  const ink = INK[season];
-  return <Svg width={size} height={size * 0.72} viewBox="0 0 112 80" accessible={false} testID="home-season-illustration">
-    <Circle cx="85" cy="18" r="10" fill={ink} opacity={0.12} />
-    <Path d="M9 58 Q18 43 28 49 L47 24 Q52 17 59 27 L72 40 Q78 32 84 40 L103 60 M40 33 L48 38 L53 31 L59 36 M10 66 Q48 72 101 65" fill="none" stroke={ink} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />
-    <Path d="M27 68 V45 M20 55 L27 44 L34 55 M18 61 L27 50 L36 61 M48 70 V50 M42 60 L48 49 L54 60 M40 66 L48 55 L56 66 M77 69 V48 M71 58 L77 47 L83 58 M69 64 L77 53 L85 64" fill="none" stroke={ink} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    {season === 'winter' ? <Path d="M17 25 H23 M20 22 V28 M65 12 H71 M68 9 V15" stroke={ink} strokeWidth="1.2" strokeLinecap="round" /> : <Path d="M15 24 Q19 19 23 24 Q27 19 31 24" fill="none" stroke={ink} strokeWidth="1.2" strokeLinecap="round" />}
-  </Svg>;
+/** Subtle Apple Weather-inspired minimal emblem beside the greeting. */
+export function SeasonIllustration({ season, size = 44 }: { season: Season; size?: number }) {
+  const { primary, soft } = PALETTE[season];
+  const d = Math.min(size, 48);
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="home-season-illustration"
+      style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Svg width={d} height={d} viewBox="0 0 48 48">
+        <Circle cx="24" cy="24" r="22" fill={soft} />
+        {season === 'spring' ? (
+          <Path
+            d="M24 33 V19 M24 25 C18 25 16 19 21 16 C24 14.5 24 20 24 25 Z M24 23 C30 23 32 17 27 14 C24 12.5 24 18 24 23 Z"
+            fill="none"
+            stroke={primary}
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : season === 'summer' ? (
+          <>
+            <Circle cx="24" cy="24" r="6" fill="none" stroke={primary} strokeWidth="1.8" />
+            <Path
+              d="M24 13 V15.5 M24 32.5 V35 M13 24 H15.5 M32.5 24 H35 M16.3 16.3 L18.1 18.1 M29.9 29.9 L31.7 31.7 M31.7 16.3 L29.9 18.1 M18.1 29.9 L16.3 31.7"
+              stroke={primary}
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </>
+        ) : season === 'autumn' ? (
+          <Path
+            d="M17 31 C19 22 25 16 32 16 C32 23 26 29 17 31 Z M16 32 L27 21"
+            fill="none"
+            stroke={primary}
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <Path
+            d="M24 14 V34 M15.3 19 L32.7 29 M32.7 19 L15.3 29"
+            fill="none"
+            stroke={primary}
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        )}
+      </Svg>
+    </View>
+  );
 }

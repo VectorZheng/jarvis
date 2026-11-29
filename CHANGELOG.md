@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- feat(companion): launch J.A.R.V.I.S. Real-Time Companion & Floating Window HUD:
+  - Add backend Day Orchestrator (`server/planner.mjs`, `GET /v1/planner`, `POST /v1/planner/orchestrate`, `POST /v1/planner/item`) that converts natural-language tasks, deadlines, constraints, and health state into a conflict-free time-blocked schedule with auto-cascade `+15m` rescheduling.
+  - Add draggable in-app Floating Window / Dynamic Island HUD (`app/src/companion/FloatingJarvis.tsx`) with edge snapping, live focus countdown, quick natural-language orchestration, and one-tap task completion/snooze across all tabs.
+  - Add real OS-level Desktop Always-on-Top Floating Window (`app/src/companion/desktopPiP.ts`) powered by the browser Document Picture-in-Picture API, synced live with focus timer and schedule actions.
+  - Upgrade `Today` with a 3-way segmented view (`实时日程 | 秘书会商 | 本周趋势`), add a live Next-Up status capsule on `AgentScreen`, add floating-window controls and an honest reserved Vision Perception slot in `Me`, and expand evaluation coverage to 16 end-to-end scenarios (`E01–E16`).
+- feat(ui): unify Obsidian Dark theme (`dark` default + `system` / `light` switch in `Me`) and fix tab-switching animation stutter in `ScreenArrival`, `ContentArrival`, and `FloatingChoices`.
+- feat(ui): redesign entire frontend in cohesive Apple HIG (iOS 18 Health / Journal / Apple Intelligence) style:
+  - Replace pixelated raster backgrounds by default with procedural high-DPI Apple Ambient Mesh light fields (`SeasonBackground.tsx`) across four seasons + day/dusk/night transitions, while keeping optional Classic Artwork toggle in the picker.
+  - Upgrade `VoiceBubble` and `ConversationOrb` into multi-layered Siri/Apple Intelligence iridescent pearl orbs and eliminate React Native Web `<Svg accessible>` DOM warnings.
+  - Unify global floating Liquid Glass `TabBar` across all 5 tabs (`开始 / 今日 / 秘书团 / 习惯 / 我的`) so navigation is never hidden inside collapsed sheets; add inline mic button and sheet trigger pill on Home; convert `GlassSheet` and `GlassActionButton` gestures to explicit UI-thread worklets.
+  - Upgrade `tokens.ts`, `ui.tsx`, `Today.tsx`, `Others.tsx`, `HealthFollow.tsx`, `RecoveryScreen.tsx`, and `VoiceRecorder.tsx` with grouped `#F2F2F7` canvas, elevated squircle cards, real iOS Segmented Controls, semantic Apple Health metric badges, and consistent frosted modal sheets.
+- feat(full-stack): complete pre-DDL functional gaps across backend, skills, and app:
+  - Add Shortcut morning report parser (`POST /v1/health/morning-report`) and 14-day recorded health history (`GET /v1/health/history`) with accurate overnight stage duration and deep-sleep ratio calculation.
+  - Add `hydration` (补水秘书) safe recruited-role template + frontend fire-role (`DELETE /v1/roles/:id`) and expanded fitness fridge items across rules and UI.
+  - Replace placeholders: implement real 7-day Weekly view in `Today`, upgrade `Me` into a live connection/LLM/boundary diagnostic and one-click Demo Reset console, and expand `ManualSheet` + `HealthFollowPanel` follow-up updates.
+  - Synchronize health snapshots between Home/HealthFollow and Today council, persist Home chat locally with clear no-key fallback links, and connect Web Speech API + optional `POST /v1/voice/transcribe` to `VoiceRecorder`.
+  - Fix `skills/rules/selfcheck_nudge.mjs` (home.mjs mirror sync) and `selfcheck_boss.mjs`, clear all 9 ESLint warnings to 0, fix per-card expand state in `RecoveryScreen`, and add 12-scenario evaluation suite (`server/eval.test.mjs`).
 - feat(app): switch primary native debug path to Windows + Android Studio. Add `docs/android-testing.md` and `app/ANDROID最短步骤.md`. Install `expo-build-properties` and enable Android cleartext HTTP only for non-production so LAN `http://…:9301` works in AS emulator (`10.0.2.2`) and USB devices. Add `npm run android:run`, EAS `development` APK profile, and point README / start-local messaging at the Android guide.
 - fix(scripts): save `*.ps1` as UTF-8 with BOM so Windows PowerShell 5.1 does not read Chinese strings as GBK. `.gitattributes` uses `*.ps1 text eol=crlf` and does not re-encode the files (no `working-tree-encoding`).
 - fix(app): commit `app/package-lock.json` so `npm ci` works. It is generated with `npm install` from the Expo SDK ranges already in `app/package.json` (no version bumps) and is not gitignored. `scripts/start-local.ps1` says to run `npm ci` when that lockfile exists, and `npm install` when it does not.

@@ -1,21 +1,93 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { memo } from 'react';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { Tap } from '../talk/press';
-import { FlowSurface, type GlassTarget } from './ConversationMotion';
+import { type GlassTarget } from './ConversationMotion';
 
-type Props = { choices: string[]; disabled?: boolean; onChoose: (value: string) => void; testIDPrefix: string; blurTarget?: GlassTarget; textColor?: string; iconColor?: string; tone?: 'light' | 'dark' };
+type Props = {
+  choices: string[];
+  disabled?: boolean;
+  onChoose: (value: string) => void;
+  testIDPrefix: string;
+  blurTarget?: GlassTarget;
+  textColor?: string;
+  iconColor?: string;
+  tone?: 'light' | 'dark';
+};
 
-/** The composer owns this stack, so choices follow the same keyboard and sheet movement. */
-export function FloatingChoices({ choices, disabled, onChoose, testIDPrefix, blurTarget, textColor, iconColor, tone = 'light' }: Props) {
-  const { height } = useWindowDimensions();
+/**
+ * Compact horizontal Apple suggestion chips with clear breathing room above the composer.
+ * Never stacks full-width cards on top of the input bar.
+ */
+export const FloatingChoices = memo(function FloatingChoices({
+  choices,
+  disabled,
+  onChoose,
+  testIDPrefix,
+  textColor,
+  iconColor,
+  tone = 'dark',
+}: Props) {
   if (!choices.length) return null;
-  return <ScrollView style={[s.scroll, { maxHeight: Math.min(188, Math.max(100, height * 0.28)) }]} contentContainerStyle={s.stack} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} testID={`${testIDPrefix}-stack`}>
-    {choices.slice(0, 3).map((choice, index) => <FlowSurface key={choice} delay={index * 45} blurTarget={blurTarget} style={s.surface} tone={tone}>
-      <Tap testID={`${testIDPrefix}-${index}`} accessibilityRole="button" accessibilityLabel={choice} disabled={disabled} onPress={() => onChoose(choice)} pressOpacity={0.88} style={[s.choice, disabled && s.disabled]}>
-        <View style={s.dot} /><Text style={[s.text, textColor ? { color: textColor } : null]}>{choice}</Text><Ionicons name="arrow-up-outline" size={15} color={iconColor ?? '#68716D'} />
-      </Tap>
-    </FlowSurface>)}
-  </ScrollView>;
-}
-const s = StyleSheet.create({ scroll: { flexGrow: 0, flexShrink: 1 }, stack: { gap: 7, paddingBottom: 10 }, surface: { borderRadius: 18 }, choice: { minHeight: 46, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }, dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#99AAA0' }, text: { flex: 1, minWidth: 0, color: '#36433D', fontSize: 13, lineHeight: 20 }, disabled: { opacity: 0.4 } });
+  const dark = tone === 'dark';
+
+  return (
+    <ScrollView
+      horizontal
+      style={s.scroll}
+      contentContainerStyle={s.row}
+      keyboardShouldPersistTaps="handled"
+      showsHorizontalScrollIndicator={false}
+      testID={`${testIDPrefix}-stack`}
+    >
+      {choices.slice(0, 3).map((choice, index) => (
+        <Tap
+          key={choice}
+          testID={`${testIDPrefix}-${index}`}
+          accessibilityRole="button"
+          accessibilityLabel={choice}
+          disabled={disabled}
+          onPress={() => onChoose(choice)}
+          pressOpacity={0.78}
+          pressScale={0.97}
+          style={[
+            s.chip,
+            dark ? s.surfaceDark : s.surfaceLight,
+            disabled && s.disabled,
+          ]}
+        >
+          <Ionicons name="sparkles" size={12} color={dark ? '#8E8CFF' : '#5856D6'} />
+          <Text style={[s.text, { color: textColor ?? (dark ? '#F5F5F7' : '#1C1C1E') }]} numberOfLines={1}>
+            {choice}
+          </Text>
+          <Ionicons name="arrow-up" size={12} color={iconColor ?? (dark ? '#A1A1AA' : '#8E8E93')} />
+        </Tap>
+      ))}
+    </ScrollView>
+  );
+});
+
+const s = StyleSheet.create({
+  scroll: { flexGrow: 0, flexShrink: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingVertical: 2 },
+  surfaceDark: {
+    backgroundColor: '#1C1C21',
+    borderColor: 'rgba(255, 255, 255, 0.13)',
+  },
+  surfaceLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(60, 60, 67, 0.12)',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)',
+  },
+  chip: {
+    height: 36,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  text: { fontSize: 13, fontWeight: '500', letterSpacing: -0.1 },
+  disabled: { opacity: 0.4 },
+});

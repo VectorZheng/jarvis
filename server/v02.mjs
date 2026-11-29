@@ -7,6 +7,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { proposeLedger } from "../skills/rules/ledger.mjs";
+import { proposeHydration } from "../skills/rules/hydration.mjs";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROLES_PATH = path.join(DIR, "roles.json");
@@ -25,6 +26,11 @@ const TEMPLATES = [
     match: /钱|预算|记账|花销|开销|省钱/,
     role: { id: "ledger", name: "记账秘书", duty: "盯本周剩余预算，给这一顿/这一周的花钱上限", not_do: "不做投资、理财、借贷建议" },
     state_fields: [{ key: "budget_left", label: "本周剩余预算（元）", type: "number" }],
+  },
+  {
+    match: /喝水|补水|饮水|水分/,
+    role: { id: "hydration", name: "补水秘书", duty: "按今天活动量提醒分次饮水，避开睡前猛灌", not_do: "不做医疗补液、排毒或疾病干预建议" },
+    state_fields: [{ key: "water_ml", label: "今日饮水（ml）", type: "number" }],
   },
 ];
 
@@ -73,6 +79,9 @@ export function proposeRecruited(st) {
   for (const r of recruited) {
     if (r.id === "ledger") {
       const p = proposeLedger(st);
+      if (p) out.push(p);
+    } else if (r.id === "hydration") {
+      const p = proposeHydration(st);
       if (p) out.push(p);
     }
   }

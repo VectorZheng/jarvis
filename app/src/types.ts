@@ -36,6 +36,31 @@ export type CouncilStatus = {
   fridge: string[];
   active_role: RoleId | null;
   budget_left?: number;
+  water_ml?: number;
+};
+
+export type HealthHistoryDay = {
+  day: string;
+  source?: string;
+  updated_at?: string;
+  sleep_hours?: number;
+  steps?: number;
+  active_kcal?: number;
+  meals_today?: number;
+  training_done?: boolean;
+  hrv_ms?: number;
+  resting_hr?: number;
+  deep_ratio?: number;
+};
+
+export type MorningReportSummary = {
+  stage_count: number;
+  asleep_minutes: number;
+  sleep_hours: number | null;
+  deep_minutes: number;
+  deep_ratio: number | null;
+  rem_minutes: number;
+  awake_count: number | null;
 };
 
 export type HandoffLine = {
@@ -82,7 +107,17 @@ export const DEMO_DEFAULTS: CouncilStatus = {
   active_role: null,
 };
 
-export const FRIDGE_LABELS: Record<string, string> = { egg: '鸡蛋', rice: '米饭' };
+export const FRIDGE_LABELS: Record<string, string> = {
+  egg: '鸡蛋',
+  rice: '米饭',
+  chicken: '鸡胸肉',
+  veg: '青菜',
+  tofu: '豆腐',
+  milk: '牛奶',
+  oats: '燕麦',
+};
+
+export const FRIDGE_KEYS = ['egg', 'rice', 'chicken', 'veg', 'tofu', 'milk', 'oats'] as const;
 
 /** 单色线性图标（MaterialCommunityIcons），黑白规范：去掉角色色 */
 export const ROLE_ICON: Record<string, string> = {
@@ -92,5 +127,6 @@ export const ROLE_ICON: Record<string, string> = {
   schedule: 'calendar-blank-outline',
   focus: 'target',
   ledger: 'wallet-outline',
+  hydration: 'cup-water',
 };
 export const roleIcon = (id: string) => ROLE_ICON[id] ?? 'account-outline';

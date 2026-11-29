@@ -18,7 +18,7 @@ export const SKIN_KEY = 'boss_skin';
 const UPLOAD_WEB_KEY = 'boss_avatar_dataurl';
 const UPLOAD_FILE = 'boss_avatar.png';
 
-export const POOL_ITEMS: ReadonlyArray<{ id: PoolSkinId; label: string; source: ImageSourcePropType }> = [
+export const POOL_ITEMS: readonly { id: PoolSkinId; label: string; source: ImageSourcePropType }[] = [
   { id: 'pool_dot', label: '点', source: require('../../assets/boss-pool/pool_dot.png') },
   { id: 'pool_orb', label: '球', source: require('../../assets/boss-pool/pool_orb.png') },
   { id: 'pool_moon', label: '月', source: require('../../assets/boss-pool/pool_moon.png') },
